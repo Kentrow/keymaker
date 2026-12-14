@@ -8,6 +8,16 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-14
+
+### Changed
+
+- Refresh the route catalogues embedded for every region.
+
+### Security
+
+- Build with Go 1.27.5, which fixes vulnerabilities in `encoding/json` and `net/http` (GO-2026-7038, GO-2026-7049, GO-2026-7051, GO-2026-7052).
+
 ## [1.1.0] - 2026-11-23
 
 ### Changed
@@ -219,7 +229,8 @@ First public release.
 - Harden response headers.
 - Redact the application secret and the consumer key from every log record.
 
-[Unreleased]: https://github.com/kentrow/keymaker/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/kentrow/keymaker/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/kentrow/keymaker/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/kentrow/keymaker/compare/v1.0.3...v1.1.0
 [1.0.3]: https://github.com/kentrow/keymaker/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/kentrow/keymaker/compare/v1.0.1...v1.0.2
