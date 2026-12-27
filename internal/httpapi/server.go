@@ -60,6 +60,9 @@ type Options struct {
 	SecureCookie bool
 }
 
+// WriteTimeout is how long a client has to read an answer, on every route.
+const WriteTimeout = 60 * time.Second
+
 type server struct {
 	provider credential.Provider
 	// managementKeyURL is resolved once at startup: the endpoint cannot change while the

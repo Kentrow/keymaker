@@ -267,6 +267,19 @@ func TestTokenInTheQueryMovesToACookie(t *testing.T) {
 	}
 }
 
+// Opening the startup address again in a browser that already holds the session must not leave
+// the token in the address bar and in the history.
+func TestTheTokenLeavesTheAddressEvenWithASession(t *testing.T) {
+	rec := request(t, newTestServer(t, &fakeProvider{}), "/?token="+testToken, true)
+
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
+	}
+	if location := rec.Header().Get("Location"); location != "/" {
+		t.Errorf("Location = %q, want %q", location, "/")
+	}
+}
+
 func TestTheSessionCookieIsSecureBehindHTTPS(t *testing.T) {
 	handler := New(Options{
 		Provider:     &fakeProvider{},

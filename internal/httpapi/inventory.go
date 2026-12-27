@@ -339,7 +339,14 @@ func (s *server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	})
 }
 
+// writeJSON sends an answer, which gets the whole of WriteTimeout from here. The server starts
+// that clock when the request arrives, so a handler kept busy for longer, by a bulk revocation
+// on a large account, would do its work and have its report thrown away. What the timeout is
+// there to end is a client that stops reading.
 func writeJSON(w http.ResponseWriter, status int, payload any) {
+	// A writer without a deadline, a recorder in a test, has nothing to extend.
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(WriteTimeout))
+
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)

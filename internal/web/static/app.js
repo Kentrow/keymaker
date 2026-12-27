@@ -789,7 +789,7 @@ document.addEventListener('alpine:init', () => {
     managementKeyUrl: '',
     addressKeyUrl: '',
     sensitive: [],
-    notice: '',
+    outcome: null,
     confirming: null,
     confirmText: '',
     confirmError: '',
@@ -1027,7 +1027,7 @@ document.addEventListener('alpine:init', () => {
       this.confirming = this.row.id
       this.confirmText = ''
       this.confirmError = ''
-      this.notice = ''
+      this.outcome = null
     },
 
     cancelRevoke () {
@@ -1059,7 +1059,7 @@ document.addEventListener('alpine:init', () => {
         }
         this.confirming = null
         this.confirmText = ''
-        this.notice = gone ? this.wordProblem(payload) : this.labels.revoked('#' + target)
+        this.outcome = () => gone ? this.wordProblem(payload) : this.labels.revoked('#' + target)
         if (this.replacing && this.replacing.id === target) this.dropReplacement()
         await this.load()
         this.settleFocus()
@@ -1074,7 +1074,7 @@ document.addEventListener('alpine:init', () => {
       this.leaving = true
       this.leaveText = ''
       this.leaveError = ''
-      this.notice = ''
+      this.outcome = null
     },
 
     cancelLeave () {
@@ -1154,7 +1154,7 @@ document.addEventListener('alpine:init', () => {
       this.addressText = this.row.addressList
       this.addressPlan = null
       this.addressEditError = ''
-      this.notice = ''
+      this.outcome = null
     },
 
     cancelAddresses () {
@@ -1206,7 +1206,7 @@ document.addEventListener('alpine:init', () => {
       const saved = await this.sendAddresses('PUT', `/api/credentials/${this.addressing.id}/addresses`)
       if (!saved) return
       this.cancelAddresses()
-      this.notice = this.labels.addressesSaved(reference)
+      this.outcome = () => this.labels.addressesSaved(reference)
       await this.load()
     },
 
@@ -1381,7 +1381,7 @@ document.addEventListener('alpine:init', () => {
     askSweepApplications () {
       this.appSweepAsked = true
       this.appSweepError = ''
-      this.notice = ''
+      this.outcome = null
     },
 
     cancelSweepApplications () {
@@ -1409,7 +1409,7 @@ document.addEventListener('alpine:init', () => {
           return
         }
         this.appSweepAsked = false
-        this.notice = this.appSweepOutcome(payload)
+        this.outcome = () => this.appSweepOutcome(payload)
         await this.loadApplications()
         this.settleFocus()
       } catch (failure) {
@@ -1429,7 +1429,7 @@ document.addEventListener('alpine:init', () => {
     askDeleteApplication () {
       this.deletingApplication = this.item
       this.applicationError = ''
-      this.notice = ''
+      this.outcome = null
     },
 
     cancelDeleteApplication () {
@@ -1475,7 +1475,7 @@ document.addEventListener('alpine:init', () => {
           return
         }
         this.deletingApplication = null
-        this.notice = gone ? this.wordProblem(payload) : this.labels.appDeleted(target.reference)
+        this.outcome = () => gone ? this.wordProblem(payload) : this.labels.appDeleted(target.reference)
         await this.loadApplications()
         this.settleFocus()
       } catch (failure) {
@@ -1532,7 +1532,7 @@ document.addEventListener('alpine:init', () => {
     askSweep () {
       this.sweepAsked = true
       this.sweepError = ''
-      this.notice = ''
+      this.outcome = null
     },
 
     cancelSweep () {
@@ -1560,7 +1560,7 @@ document.addEventListener('alpine:init', () => {
           return
         }
         this.sweepAsked = false
-        this.notice = this.sweepOutcome(payload)
+        this.outcome = () => this.sweepOutcome(payload)
         await this.load()
         this.settleFocus()
       } catch (failure) {
@@ -1663,7 +1663,7 @@ document.addEventListener('alpine:init', () => {
       this.confirming = this.replacing.id
       this.confirmText = ''
       this.confirmError = ''
-      this.notice = ''
+      this.outcome = null
       this.switchScreen('inventory')
     },
 
@@ -1939,6 +1939,8 @@ document.addEventListener('alpine:init', () => {
         this.requestSession()
         return
       }
+      // Asked for by hand, the inventory on screen is no longer the one the last action left.
+      this.outcome = null
       this.load()
     },
 
@@ -2475,8 +2477,15 @@ document.addEventListener('alpine:init', () => {
       return `cards ${this.view}`
     },
 
+    // What the last action did is kept as a way to word it rather than as a sentence, so that it
+    // follows the language like the rest of the page.
+    get notice () {
+      const word = this.outcome
+      return word === null ? '' : word()
+    },
+
     get noticed () {
-      return this.notice !== ''
+      return this.outcome !== null
     },
 
     get confirmingCredential () {

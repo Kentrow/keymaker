@@ -41,13 +41,15 @@ func (s *server) authenticate(next http.Handler) http.Handler {
 			return
 		}
 
-		if cookie, err := r.Cookie(sessionCookie); err == nil && s.tokenMatches(cookie.Value) {
-			next.ServeHTTP(w, r)
+		// Read before the cookie: the startup address opened again in a browser that already
+		// holds the session has a token to take out of the address bar all the same.
+		if s.tokenMatches(r.URL.Query().Get(tokenParameter)) {
+			s.grant(w, r)
 			return
 		}
 
-		if s.tokenMatches(r.URL.Query().Get(tokenParameter)) {
-			s.grant(w, r)
+		if cookie, err := r.Cookie(sessionCookie); err == nil && s.tokenMatches(cookie.Value) {
+			next.ServeHTTP(w, r)
 			return
 		}
 

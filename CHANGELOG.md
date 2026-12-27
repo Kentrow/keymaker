@@ -15,10 +15,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - Refuse to delete an application, alone or with every application without a key, when some keys could not be read: one of them could belong to an application that looked empty, and would have been revoked with it.
+- Report the outcome of a bulk revocation or deletion that takes more than a minute, instead of saying that the backend could not be reached although the work was done.
+- Word the message reporting the last action in the language chosen since, and clear it when the inventory is refreshed by hand.
+- Name the missing section when `ovh.conf` sets `endpoint=default` or `endpoint=applications`, neither of which is an account.
 
 ### Security
 
 - Update Alpine.js to 3.17.6, which fixes vulnerabilities in attribute binding and in the evaluator of its CSP build; the interface did not use Alpine in a way that exposed them.
+- Never follow a redirect, from the OVHcloud API or from the public address lookup, so that no answer can send a request, or the headers of a signed call, to another host.
+- Take the access token out of the address bar when the startup address is opened again in a browser that already holds the session.
 
 ## [1.1.1] - 2026-12-14
 

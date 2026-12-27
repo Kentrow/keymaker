@@ -20,6 +20,7 @@ import (
 
 	sdk "github.com/ovh/go-ovh/ovh"
 
+	"github.com/kentrow/keymaker/internal/config"
 	"github.com/kentrow/keymaker/internal/credential"
 )
 
@@ -263,6 +264,43 @@ func TestDeleteCredentialTargetsTheIdentifiedRoute(t *testing.T) {
 	last := (*seen)[len(*seen)-1]
 	if last.method != http.MethodDelete || last.path != "/1.0/me/api/credential/4210987" {
 		t.Errorf("request = %s %s", last.method, last.path)
+	}
+}
+
+type transportFunc func(*http.Request) (*http.Response, error)
+
+func (f transportFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
+
+// A signed call carries the consumer key in a header the standard client would repeat to
+// whatever host a redirect names, so a redirect is an error and never a second destination.
+func TestARedirectIsNotFollowed(t *testing.T) {
+	var hosts []string
+	httpClient := &http.Client{Transport: transportFunc(func(req *http.Request) (*http.Response, error) {
+		hosts = append(hosts, req.URL.Host)
+		answer := &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Request: req}
+		if strings.HasSuffix(req.URL.Path, "/auth/time") {
+			answer.Body = io.NopCloser(strings.NewReader(strconv.FormatInt(time.Now().Unix(), 10)))
+			return answer, nil
+		}
+		answer.StatusCode = http.StatusTemporaryRedirect
+		answer.Header.Set("Location", "https://elsewhere.example/")
+		answer.Body = http.NoBody
+		return answer, nil
+	})}
+
+	client, err := NewAPIClient(config.Account{
+		Name: "ovh-eu", Endpoint: "ovh-eu",
+		Management: config.LegacyCredentials{ApplicationKey: "ak", ApplicationSecret: "as", ConsumerKey: "ck"},
+	}, httpClient)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := client.CurrentCredential(t.Context()); StatusCode(err) != http.StatusTemporaryRedirect {
+		t.Errorf("error = %v, want the redirect reported as the answer", err)
+	}
+	if slices.Contains(hosts, "elsewhere.example") {
+		t.Errorf("hosts called = %v, want the API alone", hosts)
 	}
 }
 
