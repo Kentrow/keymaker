@@ -108,13 +108,14 @@ type Provider interface {
 
 	// DeleteApplication deletes an application the account owns. The API revokes every
 	// credential of that application with it, so the implementation refuses one that still
-	// holds any: what looks like tidying up would cut a working access.
+	// holds any: what looks like tidying up would cut a working access. It refuses as well
+	// when some credentials could not be read, since one of them may belong to it.
 	DeleteApplication(ctx context.Context, id int64) error
 
 	// DeleteApplicationAgainst deletes an application on behalf of a caller that has already
 	// listed the credentials of the account in the same request. It refuses an application
 	// holding one exactly as DeleteApplication does, without listing them again for every
-	// application of a set.
+	// application of a set. The listing has to be complete, which only the caller can tell.
 	DeleteApplicationAgainst(ctx context.Context, credentials []Credential, id int64) error
 
 	// DeletableApplication reports whether current, the credential the tool authenticates
@@ -196,6 +197,11 @@ func matchPath(pattern, path string) bool {
 // credential. Deleting it would revoke that credential, which is never what tidying up
 // applications is meant to do.
 var ErrApplicationInUse = errors.New("the application still holds a credential")
+
+// ErrCredentialsUnread is returned when a deletion depends on which applications hold a
+// credential and some credentials could not be read. One of them may belong to the
+// application, which would then look empty while it holds a working key.
+var ErrCredentialsUnread = errors.New("some credentials could not be read, so what the application holds is unknown")
 
 // ErrNotFound is returned when the API no longer knows a credential, typically because it
 // was revoked between the moment it was listed and the call about it.
