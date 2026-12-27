@@ -57,6 +57,31 @@ func TestAnOversizedAnswerIsRefused(t *testing.T) {
 	}
 }
 
+type transportFunc func(*http.Request) (*http.Response, error)
+
+func (f transportFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
+
+// The destination is fixed in the code, and an answer pointing elsewhere does not change it.
+func TestARedirectIsNotFollowed(t *testing.T) {
+	var hosts []string
+	client := &http.Client{Transport: transportFunc(func(req *http.Request) (*http.Response, error) {
+		hosts = append(hosts, req.URL.Host)
+		return &http.Response{
+			StatusCode: http.StatusFound,
+			Header:     http.Header{"Location": {"https://elsewhere.example/"}},
+			Body:       http.NoBody,
+			Request:    req,
+		}, nil
+	})}
+
+	if _, err := New(client).Address(t.Context()); err == nil {
+		t.Error("a redirect was read as an address")
+	}
+	if len(hosts) != 1 || hosts[0] != "api.ipify.org" {
+		t.Errorf("hosts called = %v, want api.ipify.org alone", hosts)
+	}
+}
+
 func TestADisabledInstanceMakesNoCall(t *testing.T) {
 	_, err := Disabled{}.Address(t.Context())
 	if !errors.Is(err, ErrDisabled) {

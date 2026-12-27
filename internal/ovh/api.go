@@ -66,19 +66,22 @@ func NewAPIClient(account config.Account, httpClient *http.Client) (*APIClient, 
 		return nil, errors.New("management credential is missing an application key, an application secret or a consumer key")
 	}
 
-	// A copy, so that the client handed in keeps the transport it came with.
-	withPacing := *httpClient
+	// A copy, so that the client handed in stays as it came.
+	direct := *httpClient
 	next := httpClient.Transport
 	if next == nil {
 		next = http.DefaultTransport
 	}
-	withPacing.Transport = pacing{next: next, fallback: rateLimitWait, ceiling: rateLimitCeiling}
+	direct.Transport = pacing{next: next, fallback: rateLimitWait, ceiling: rateLimitCeiling}
+	// The API redirects nothing. Following one would send the headers of a signed call, the
+	// consumer key among them, to a host nobody configured.
+	direct.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 	client := &sdk.Client{
 		AppKey:      account.Management.ApplicationKey,
 		AppSecret:   account.Management.ApplicationSecret,
 		ConsumerKey: account.Management.ConsumerKey,
-		Client:      &withPacing,
+		Client:      &direct,
 		Timeout:     requestTimeout,
 		UserAgent:   userAgent,
 	}

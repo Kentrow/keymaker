@@ -69,11 +69,13 @@ func TestParseKeepsValuesLiteral(t *testing.T) {
 
 func TestParseRejects(t *testing.T) {
 	cases := map[string]string{
-		"no endpoint section":  "[default]\nendpoint=ovh-eu\n",
-		"default without body": "[default]\nendpoint=ovh-ca\n\n[ovh-eu]\napplication_key=a\n",
-		"key outside section":  "application_key=a\n", // gitleaks:allow
-		"unterminated section": "[ovh-eu\n",
-		"missing separator":    "[ovh-eu]\napplication_key\n",
+		"no endpoint section":   "[default]\nendpoint=ovh-eu\n",
+		"default without body":  "[default]\nendpoint=ovh-ca\n\n[ovh-eu]\napplication_key=a\n",
+		"default names itself":  "[default]\nendpoint=default\n\n[ovh-eu]\napplication_key=a\n",
+		"default is no account": "[default]\nendpoint=applications\n\n[applications]\nname=a\n\n[ovh-eu]\napplication_key=a\n",
+		"key outside section":   "application_key=a\n", // gitleaks:allow
+		"unterminated section":  "[ovh-eu\n",
+		"missing separator":     "[ovh-eu]\napplication_key\n",
 	}
 
 	for name, input := range cases {

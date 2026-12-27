@@ -57,8 +57,12 @@ type Service struct {
 
 var _ Resolver = (*Service)(nil)
 
+// New returns a resolver that calls service and nothing else: an answer redirecting elsewhere is
+// not followed, and reads as the failure it is.
 func New(client *http.Client) *Service {
-	return &Service{client: client, endpoint: service}
+	direct := *client
+	direct.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &Service{client: &direct, endpoint: service}
 }
 
 // Disabled is the resolver of an instance that must make no outbound call other than to

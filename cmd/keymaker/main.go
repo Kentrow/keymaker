@@ -144,7 +144,7 @@ func run(args []string, stdout io.Writer) error {
 		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelWarn),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      60 * time.Second,
+		WriteTimeout:      httpapi.WriteTimeout,
 		IdleTimeout:       60 * time.Second,
 	}
 

@@ -356,7 +356,8 @@ session serves rather than from a copy in the interface.
   through a published port; the host-side mapping on `127.0.0.1` is then the boundary. Any
   address other than loopback logs a warning at startup.
 - Server timeouts: 5 seconds to read headers, 15 seconds to read a request, 60 seconds to write
-  a response, 60 seconds idle.
+  a response, 60 seconds idle. An API response gets its 60 seconds from the moment it is ready,
+  so a long bulk revocation still reports what it did.
 
 ### Browser
 
@@ -385,6 +386,7 @@ session serves rather than from a copy in the interface.
   credential in use, with a 5-second timeout, a 64-byte answer limit and a strict address
   parse. `KEYMAKER_IP_LOOKUP=off` removes the ability. The destination is a constant, not a
   setting.
+- A redirect is never followed, on either, so an answer cannot add a host to this list.
 
 The `keymaker healthcheck` command, which the image runs as its `HEALTHCHECK`, makes one more
 call, to `/healthz` on the loopback of the address it listens on. It never leaves the container.

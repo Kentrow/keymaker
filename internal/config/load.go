@@ -120,7 +120,9 @@ func build(sections map[string]map[string]string, order []string) (Config, error
 	if cfg.Default == "" {
 		cfg.Default = cfg.Accounts[0].Name
 	}
-	if _, ok := sections[cfg.Default]; !ok {
+	// Looked up among the accounts and not the sections: [default] and [applications] are
+	// sections too, and neither is an account.
+	if _, err := cfg.Account(); err != nil {
 		return Config{}, fmt.Errorf("default endpoint %q has no matching section", cfg.Default)
 	}
 	return cfg, nil
