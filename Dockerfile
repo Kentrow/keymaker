@@ -43,6 +43,11 @@ COPY --from=build /out/keymaker /keymaker
 ENV KEYMAKER_ADDR=0.0.0.0:8080
 
 EXPOSE 8080
+
+# The base image starts in the home of its own user, which nobody else may enter. The documented
+# run command names another user, and a runtime that enters the directory as that user refuses
+# to start. The binary reads nothing relative to it.
+WORKDIR /
 USER nonroot:nonroot
 
 # The image carries no shell and no HTTP client, so the binary checks itself: the healthcheck

@@ -8,9 +8,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-27
+
 ### Changed
 
 - Build the image on Distroless Debian 13, since the Debian 12 images it used no longer receive updates.
+- Refresh the route catalogues embedded for every region.
 
 ### Fixed
 
@@ -18,6 +21,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Report the outcome of a bulk revocation or deletion that takes more than a minute, instead of saying that the backend could not be reached although the work was done.
 - Word the message reporting the last action in the language chosen since, and clear it when the inventory is refreshed by hand.
 - Name the missing section when `ovh.conf` sets `endpoint=default` or `endpoint=applications`, neither of which is an account.
+- Start the image under any `--user`, as the documented command does, on container runtimes that refused the working directory inherited from the base image.
 
 ### Security
 
@@ -246,7 +250,8 @@ First public release.
 - Harden response headers.
 - Redact the application secret and the consumer key from every log record.
 
-[Unreleased]: https://github.com/kentrow/keymaker/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/kentrow/keymaker/compare/v1.1.2...HEAD
+[1.1.2]: https://github.com/kentrow/keymaker/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/kentrow/keymaker/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/kentrow/keymaker/compare/v1.0.3...v1.1.0
 [1.0.3]: https://github.com/kentrow/keymaker/compare/v1.0.2...v1.0.3
