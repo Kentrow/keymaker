@@ -118,6 +118,7 @@ const (
 	codeAlreadyRevoked   = "already-revoked"
 	codeApplicationInUse = "application-in-use"
 	codeApplicationGone  = "application-gone"
+	codeKeysUnread       = "keys-unread"
 	// #nosec G101 -- an error code the interface words in the reader's language, not a
 	// credential. The name matches the pattern gosec looks for, the value is a constant
 	// string sent in a JSON field.

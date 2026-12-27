@@ -8,6 +8,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Refuse to delete an application, alone or with every application without a key, when some keys could not be read: one of them could belong to an application that looked empty, and would have been revoked with it.
+
 ## [1.1.1] - 2026-12-14
 
 ### Changed

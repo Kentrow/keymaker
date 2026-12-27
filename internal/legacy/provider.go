@@ -123,10 +123,15 @@ func (p *Provider) Applications(ctx context.Context) ([]credential.Application, 
 // The API revokes every credential of an application along with it, so the count is read from
 // the API at the moment of the call rather than taken from what a screen was showing: an
 // application that gained a key since the listing must not be deleted by a click meant for an
-// empty one.
+// empty one. A listing missing a credential proves nothing about the application, so it stops
+// the deletion rather than being read as an application holding none.
 func (p *Provider) DeleteApplication(ctx context.Context, id int64) error {
 	credentials, err := p.List(ctx, "")
-	if credentials == nil {
+	var incomplete *credential.IncompleteError
+	if errors.As(err, &incomplete) {
+		return fmt.Errorf("%w: %w", credential.ErrCredentialsUnread, err)
+	}
+	if err != nil {
 		return fmt.Errorf("check what the application holds: %w", err)
 	}
 	return p.DeleteApplicationAgainst(ctx, credentials, id)

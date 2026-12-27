@@ -152,6 +152,44 @@ func TestDeletingAnApplicationStillHoldingAKeyIsRefused(t *testing.T) {
 	}
 }
 
+// An application counted as empty may hold a key that could not be read, so its deletion is
+// not offered, whether some keys are missing or the listing failed altogether.
+func TestDeletionIsNotOfferedWhenKeysCouldNotBeRead(t *testing.T) {
+	failures := map[string]error{
+		"some keys": &credential.IncompleteError{Unreadable: 1, Err: errors.New("refused")},
+		"every key": errors.New("unreachable"),
+	}
+	for name, failure := range failures {
+		t.Run(name, func(t *testing.T) {
+			provider := deletableFixture()
+			provider.listErr = failure
+
+			payload := decode[applicationsResponse](t, request(t, newTestServer(t, provider), "/api/applications", true))
+			if !payload.KeysUnread {
+				t.Error("the answer does not say that keys are missing")
+			}
+			for _, a := range payload.Applications {
+				if a.Credentials == 0 && (a.Delete.Allowed || a.Delete.Reason != reasonKeysUnread) {
+					t.Errorf("application %d: %+v, want it refused for unread keys", a.ID, a.Delete)
+				}
+			}
+		})
+	}
+}
+
+func TestDeletingAnApplicationWhenKeysCouldNotBeReadSaysSo(t *testing.T) {
+	provider := applicationsFixture()
+	provider.deleteAppErr = credential.ErrCredentialsUnread
+
+	rec := applicationDeleteRequest(t, newTestServer(t, provider), "11", testCSRF)
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadGateway)
+	}
+	if got := decode[errorResponse](t, rec).Code; got != codeKeysUnread {
+		t.Errorf("code = %q, want %q", got, codeKeysUnread)
+	}
+}
+
 func TestDeletingAnApplicationWithoutTheTokenIsRefused(t *testing.T) {
 	provider := applicationsFixture()
 
@@ -276,6 +314,23 @@ func TestTheKeylessDeletionWithoutTheTokenIsRefused(t *testing.T) {
 	rec := keylessSweepRequest(t, newTestServer(t, provider), "", "")
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
+	}
+	if len(provider.deletedApplication) != 0 {
+		t.Errorf("deleted = %v, want none", provider.deletedApplication)
+	}
+}
+
+// With a key left unread, no application can be called keyless: nothing is deleted at all.
+func TestTheKeylessDeletionIsRefusedWhenKeysCouldNotBeRead(t *testing.T) {
+	provider := deletableFixture()
+	provider.listErr = &credential.IncompleteError{Unreadable: 1, Err: errors.New("refused")}
+
+	rec := keylessSweepRequest(t, newTestServer(t, provider), testCSRF, "")
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadGateway)
+	}
+	if got := decode[errorResponse](t, rec).Code; got != codeKeysUnread {
+		t.Errorf("code = %q, want %q", got, codeKeysUnread)
 	}
 	if len(provider.deletedApplication) != 0 {
 		t.Errorf("deleted = %v, want none", provider.deletedApplication)

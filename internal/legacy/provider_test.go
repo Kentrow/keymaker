@@ -621,6 +621,21 @@ func TestDeletingAnApplicationWithoutKeysGoesThrough(t *testing.T) {
 	}
 }
 
+// A key that could not be read may belong to the application, which then looks empty. Deleting
+// it would revoke that key, so an incomplete listing stops the deletion.
+func TestDeletingAnApplicationIsRefusedWhenAKeyCouldNotBeRead(t *testing.T) {
+	client := inventory()
+	client.credentialErrs = map[int64]error{3: apiError(http.StatusInternalServerError)}
+
+	err := New(client, discard).DeleteApplication(context.Background(), 11)
+	if !errors.Is(err, credential.ErrCredentialsUnread) {
+		t.Fatalf("err = %v, want ErrCredentialsUnread", err)
+	}
+	if len(client.deletedApplications) != 0 {
+		t.Errorf("deleted = %v, want none", client.deletedApplications)
+	}
+}
+
 func TestDeletableApplicationReadsTheRulesOfTheCredentialInUse(t *testing.T) {
 	provider := New(inventory(), discard)
 

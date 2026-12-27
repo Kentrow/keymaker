@@ -229,6 +229,10 @@ credential of the application along with it, which would cut a working access, s
 counts them against the API at the moment of the call rather than trusting what the screen
 showed, and refuses an application still holding one.
 
+When some credentials could not be read, any application that looks empty may hold one of them.
+No application is then shown as keyless, and both deletions are refused until every credential
+can be read.
+
 Deleting all of them at once takes the same path, once per application. The request carries no
 list: the set is selected on the server from the listing and the inventory, as the credential
 sweep selects its keys, so nothing reaching the endpoint can name an application of its own.

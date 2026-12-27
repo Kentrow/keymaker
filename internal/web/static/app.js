@@ -144,6 +144,7 @@ const dictionaries = {
     keylessHide: 'Hide them',
     keylessHowTo: 'Deleting an application here removes its key and its secret for good. It is only offered for the ones holding no key: OVHcloud revokes every key of an application along with it.',
     keylessUnreadable: n => n === 1 ? '1 application could not be read.' : `${n} applications could not be read.`,
+    keylessKeysUnread: 'Some keys could not be read, and an application that looks empty may hold one of them. The applications without a key are not listed until every key can be read. Refresh to try again.',
     keylessMissingRule: 'The management key cannot list applications: it holds no GET /me/api/application rule. Issue a key with that rule to see the applications left without one.',
     appDelete: 'Delete',
     appDeleteUnavailable: 'deletion unavailable',
@@ -394,6 +395,7 @@ const dictionaries = {
       'bad-identifier': 'That credential identifier is not a number.',
       'already-revoked': 'This key no longer exists: it was already revoked.',
       'application-in-use': 'This application still holds a key. Deleting it would revoke that key, so it is refused. Revoke the key first if that is what you want.',
+      'keys-unread': 'Some keys could not be read, and an application that looks empty may hold one of them. Nothing was deleted. Refresh and try again.',
       'application-gone': 'This application no longer exists: it was already deleted.',
       'missing-token': 'This request did not carry the token handed to the page. Reload and try again.',
       'bad-address': entry => entry ? `${entry} is not an address or an address block.` : 'The list could not be read.',
@@ -473,6 +475,7 @@ const dictionaries = {
     keylessHide: 'Les masquer',
     keylessHowTo: 'Supprimer une application ici efface définitivement sa clé et son secret. Ce n’est proposé que pour celles qui ne portent aucune clé : OVHcloud révoque toutes les clés d’une application en même temps qu’elle.',
     keylessUnreadable: n => n <= 1 ? `${n} application n’a pas pu être lue.` : `${n} applications n’ont pas pu être lues.`,
+    keylessKeysUnread: 'Certaines clés n’ont pas pu être lues, et une application qui paraît vide peut en porter une. Les applications sans clé ne sont pas listées tant que toutes les clés ne sont pas lisibles. Actualisez pour réessayer.',
     keylessMissingRule: 'La clé de gestion ne peut pas lister les applications : elle n’a pas le droit GET /me/api/application. Émettez une clé avec ce droit pour voir les applications restées sans clé.',
     appDelete: 'Supprimer',
     appDeleteUnavailable: 'suppression indisponible',
@@ -723,6 +726,7 @@ const dictionaries = {
       'bad-identifier': 'Cet identifiant de credential n’est pas un nombre.',
       'already-revoked': 'Cette clé n’existe plus : elle a déjà été révoquée.',
       'application-in-use': 'Cette application porte encore une clé. La supprimer révoquerait cette clé : l’opération est donc refusée. Révoquez d’abord la clé si c’est bien ce que vous voulez.',
+      'keys-unread': 'Certaines clés n’ont pas pu être lues, et une application qui paraît vide peut en porter une. Rien n’a été supprimé. Actualisez puis réessayez.',
       'application-gone': 'Cette application n’existe plus : elle a déjà été supprimée.',
       'missing-token': 'Cette requête ne portait pas le jeton remis à la page. Rechargez, puis réessayez.',
       'bad-address': entry => entry ? `${entry} n’est ni une adresse ni un bloc d’adresses.` : 'La liste n’a pas pu être lue.',
@@ -805,7 +809,7 @@ document.addEventListener('alpine:init', () => {
     replacing: null,
     sweeping: false,
     sweepError: '',
-    applications: { listed: false, reason: '', applications: [], unreadable: 0 },
+    applications: { listed: false, reason: '', applications: [], unreadable: 0, keysUnread: false },
     keylessOpen: false,
     deletingApplication: null,
     applicationError: '',
@@ -1292,14 +1296,18 @@ document.addEventListener('alpine:init', () => {
           listed: Boolean(payload.listed),
           reason: payload.reason || '',
           applications: payload.applications || [],
-          unreadable: payload.unreadable || 0
+          unreadable: payload.unreadable || 0,
+          keysUnread: Boolean(payload.keysUnread)
         }
       } catch (failure) {
         // The inventory reports an unreachable backend; saying it twice adds nothing.
       }
     },
 
+    // With a key left unread, an application counted as empty may hold it: none is called
+    // keyless then, and a notice says why.
     get keylessApplications () {
+      if (this.applications.keysUnread) return []
       return this.applications.applications
         .filter(item => item.credentials === 0)
         .map(item => ({
@@ -1340,6 +1348,10 @@ document.addEventListener('alpine:init', () => {
     get keylessUnreadableNotice () {
       const count = this.applications.unreadable || 0
       return count > 0 ? this.labels.keylessUnreadable(count) : ''
+    },
+
+    get keylessUnknown () {
+      return this.applications.keysUnread
     },
 
     get applicationsRefused () {
@@ -1690,7 +1702,7 @@ document.addEventListener('alpine:init', () => {
           rules: item.rules.map(rule => ({ method: rule.method, path: rule.path })),
           findings: item.findings.map(finding => finding.code)
         })),
-        applicationsWithoutKey: this.applications.listed
+        applicationsWithoutKey: this.applications.listed && !this.applications.keysUnread
           ? this.applications.applications
             .filter(item => item.credentials === 0)
             .map(item => ({ id: item.id, name: item.name, description: item.description }))

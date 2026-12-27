@@ -28,6 +28,10 @@ type applicationsResponse struct {
 	// Unreadable counts the applications the listing named and the detail call would not
 	// describe, the same way the inventory counts unreadable credentials.
 	Unreadable int `json:"unreadable"`
+
+	// KeysUnread says that some credentials could not be read. An application counted as
+	// holding none may then hold one of those, so the interface calls none of them keyless.
+	KeysUnread bool `json:"keysUnread"`
 }
 
 type applicationUse struct {
@@ -52,6 +56,7 @@ type deleteOffer struct {
 // wording belongs to the interface, which is translated.
 const (
 	reasonApplicationInUse = "in-use"
+	reasonKeysUnread       = "keys-unread"
 )
 
 // applicationListingPath is the route the listing takes, and what a rule has to cover for the
@@ -84,11 +89,14 @@ func (s *server) applications(w http.ResponseWriter, r *http.Request) {
 	// The count comes from the same listing the inventory shows, so both screens agree on
 	// which application a key belongs to.
 	used := map[int64]int{}
-	if credentials, _, listErr := s.list(ctx); listErr == nil {
+	keysUnread := false
+	if credentials, missing, listErr := s.list(ctx); listErr == nil {
+		keysUnread = missing > 0
 		for _, c := range credentials {
 			used[c.Application.ID]++
 		}
 	} else {
+		keysUnread = true
 		s.logger.WarnContext(ctx, "applications listed without their credentials", "error", listErr)
 	}
 
@@ -97,15 +105,19 @@ func (s *server) applications(w http.ResponseWriter, r *http.Request) {
 		current = &own
 	}
 
-	response := applicationsResponse{Listed: true, Applications: make([]applicationUse, 0, len(applications)), Unreadable: unreadable}
+	response := applicationsResponse{Listed: true, Applications: make([]applicationUse, 0, len(applications)), Unreadable: unreadable, KeysUnread: keysUnread}
 	for _, a := range applications {
+		offer := s.deletionOffer(current, a.ID, used[a.ID])
+		if keysUnread && used[a.ID] == 0 {
+			offer = deleteOffer{Reason: reasonKeysUnread}
+		}
 		response.Applications = append(response.Applications, applicationUse{
 			ID:          a.ID,
 			Key:         a.Key,
 			Name:        a.Name,
 			Description: a.Description,
 			Credentials: used[a.ID],
-			Delete:      s.deletionOffer(current, a.ID, used[a.ID]),
+			Delete:      offer,
 		})
 	}
 
@@ -163,6 +175,11 @@ func (s *server) failApplicationDeletion(w http.ResponseWriter, r *http.Request,
 			Code:  codeApplicationInUse,
 			Error: "this application still holds a key, and deleting it would revoke that key",
 		})
+	case errors.Is(err, credential.ErrCredentialsUnread):
+		writeJSON(w, http.StatusBadGateway, errorResponse{
+			Code:  codeKeysUnread,
+			Error: "some keys could not be read and one may belong to an application that looks empty, so nothing was deleted",
+		})
 	case errors.Is(err, credential.ErrNotFound):
 		writeJSON(w, http.StatusNotFound, errorResponse{
 			Code:  codeApplicationGone,
@@ -203,7 +220,8 @@ type applicationError struct {
 //
 // It is also the only set where deleting in bulk is defensible: an application holding no key
 // grants nothing on its own, so nothing stops working. An application with a key keeps its own
-// guard, and is refused here as it is on the single path.
+// guard, and is refused here as it is on the single path. When some credentials could not be
+// read, which applications hold none is unknown, and the whole request is refused.
 func (s *server) deleteKeylessApplications(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
@@ -213,9 +231,13 @@ func (s *server) deleteKeylessApplications(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	credentials, _, err := s.list(ctx)
+	credentials, missing, err := s.list(ctx)
 	if err != nil {
 		s.fail(w, r, err)
+		return
+	}
+	if missing > 0 {
+		s.failApplicationDeletion(w, r, credential.ErrCredentialsUnread)
 		return
 	}
 
