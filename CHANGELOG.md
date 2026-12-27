@@ -8,6 +8,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Build the image on Distroless Debian 13, since the Debian 12 images it used no longer receive updates.
+
 ### Fixed
 
 - Refuse to delete an application, alone or with every application without a key, when some keys could not be read: one of them could belong to an application that looked empty, and would have been revoked with it.
