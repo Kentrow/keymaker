@@ -16,6 +16,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Refuse to delete an application, alone or with every application without a key, when some keys could not be read: one of them could belong to an application that looked empty, and would have been revoked with it.
 
+### Security
+
+- Update Alpine.js to 3.17.6, which fixes vulnerabilities in attribute binding and in the evaluator of its CSP build; the interface did not use Alpine in a way that exposed them.
+
 ## [1.1.1] - 2026-12-14
 
 ### Changed

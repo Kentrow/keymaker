@@ -7,7 +7,7 @@ This product is licensed under the Apache License, Version 2.0. See LICENSE.
 Third-party components embedded in the binary
 -------------------------------------------------------------------------------
 
-Alpine.js, CSP build, version 3.17.2
+Alpine.js, CSP build, version 3.17.6
   License:  MIT
   File:     internal/web/static/alpine-csp.min.js
   Notice:   internal/web/static/alpine-csp.LICENSE.txt

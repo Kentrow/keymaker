@@ -52,6 +52,19 @@ git diff --stat internal/catalog/snapshots/
 The tests check every sensitive branch of the audit against the ovh-eu catalogue, so a branch
 the API removed shows up in step 3.
 
+Last, check the two parts of the image no automated update covers. Alpine.js is vendored, so
+neither Dependabot nor `govulncheck` sees it; to update it, replace the file, then its version
+and hash in `internal/web/web.go` and its version in `NOTICE`:
+
+```bash
+grep "Alpine.js, CSP build" NOTICE
+curl -s https://registry.npmjs.org/@alpinejs/csp/latest | grep -o '"version":"[^"]*"'
+```
+
+Dependabot follows the digest of the Distroless base, but not the end of a Debian version: it
+simply stops proposing updates. The base used by the `Dockerfile` has to be among the
+[images still published](https://github.com/GoogleContainerTools/distroless#what-images-are-available).
+
 ## 2. Read the notes the workflow will publish
 
 The workflow copies the section of `CHANGELOG.md` under the version heading, and fails when it
