@@ -7,9 +7,9 @@
 // no font, no analytics, which is what makes the outbound claim of S8 checkable rather
 // than a promise.
 //
-// alpine-csp.min.js is the CSP build of Alpine 3.17.2, taken from
-// https://cdn.jsdelivr.net/npm/@alpinejs/csp@3.17.2/dist/cdn.min.js, sha256
-// 34a9a402fb8cc4904f411f17321a43fb3c55b825d3f57e9103c0e10cbb7ed8be, MIT, licence beside
+// alpine-csp.min.js is the CSP build of Alpine 3.17.6, taken from
+// https://cdn.jsdelivr.net/npm/@alpinejs/csp@3.17.6/dist/cdn.min.js, sha256
+// 4f1fac7f289fcd8ef4d00f8d0d99a002afe0bcc98c8807bc585b0992bf7fc892, MIT, licence beside
 // it. That build evaluates no expression string, which is what lets the content security
 // policy keep script-src 'self' with no unsafe-eval. It also constrains the markup:
 // directives may only name a property path or a method, so anything the templates would
