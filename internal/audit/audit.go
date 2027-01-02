@@ -206,14 +206,19 @@ var writes = []string{"POST", "PUT", "DELETE"}
 
 // SensitiveBranches are the parts of the account a narrow rule can still reach at a cost.
 //
-// The first group manages who can get into the account: IAM users, groups and tokens,
-// OAuth2 clients, sub-account consumer keys, the addresses another key accepts, two-factor
-// authentication and the login restrictions, password and email changes, and the SSH keys
-// new servers trust. A write there can let someone in or lock the owner out, beyond the
-// key's own rules, and a method cannot tell the two apart: enabling and disabling a user are
-// both a POST. Every write counts, then, with one exception. Revoking API credentials is what
-// the management key this tool runs with does, and a finding raised on every management key
-// would soon be read as noise.
+// The first group manages who can get into the account: IAM users, groups and tokens, IAM
+// policies with the permissions and resources they name, OAuth2 clients, sub-account consumer
+// keys, the addresses another key accepts, two-factor authentication and the login
+// restrictions, password and email changes, and the SSH keys new servers trust. A write there
+// can let someone in or lock the owner out, beyond the key's own rules, and a method cannot
+// tell the two apart: enabling and disabling a user are both a POST. Every write counts, then,
+// with one exception. Revoking API credentials is what the management key this tool runs with
+// does, and a finding raised on every management key would soon be read as noise.
+//
+// IAM policies are published under /v2 and listed here without it, like any path: a rule names
+// no version of the API, see the catalogue package. Resources are in because a policy can be
+// conditioned on their tags. The one write under them that only asks a question, checking an
+// authorization, is flagged with the rest.
 //
 // The second group is money: invoices, orders, payment means and balances. Read, it
 // exposes financial data; written, it can pay an order with a registered payment mean.
@@ -230,6 +235,10 @@ var SensitiveBranches = []Branch{
 	{Finding: AccountControl, Path: "/me/changePassword", Methods: []string{"POST"}},
 	{Finding: AccountControl, Path: "/me/passwordRecover", Methods: []string{"POST"}},
 	{Finding: AccountControl, Path: "/me/sshKey", Methods: []string{"POST", "DELETE"}},
+	{Finding: AccountControl, Path: "/iam/policy", Methods: writes},
+	{Finding: AccountControl, Path: "/iam/permissionsGroup", Methods: writes},
+	{Finding: AccountControl, Path: "/iam/resourceGroup", Methods: writes},
+	{Finding: AccountControl, Path: "/iam/resource", Methods: writes},
 
 	{Finding: BillingAccess, Path: "/me/autorenew"},
 	{Finding: BillingAccess, Path: "/me/availableAutomaticPaymentMeans"},
@@ -250,6 +259,8 @@ var SensitiveBranches = []Branch{
 	{Finding: BillingAccess, Path: "/me/reverseBill"},
 	{Finding: BillingAccess, Path: "/me/voucher"},
 	{Finding: BillingAccess, Path: "/me/withdrawal"},
+	{Finding: BillingAccess, Path: "/financialDocument"},
+	{Finding: BillingAccess, Path: "/finops"},
 }
 
 // Reaches reports whether a rule covers at least one route of the branch.
