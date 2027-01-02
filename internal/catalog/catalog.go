@@ -10,6 +10,15 @@ import (
 	"time"
 )
 
+// The versions of the API a route can belong to, as the interface names them. The API answers
+// under /1.0, with /v1 as an alias, and under /v2, and an access rule names neither: tried on a
+// real account, GET /iam/policy opened /v2/iam/policy, GET /dedicated/server opened the route
+// of both versions, and a rule written with a version in front opened nothing.
+const (
+	V1 = "v1"
+	V2 = "v2"
+)
+
 // Operation is one method a route accepts, with what the API says it does.
 type Operation struct {
 	Method      string `json:"method"`
@@ -27,8 +36,12 @@ type Operation struct {
 // Path is the route as the API documents it, placeholders included
 // ("/me/api/credential/{credentialId}"). An access rule cannot carry a placeholder, so
 // turning it into a pattern is a separate, deliberate step: see RulePath.
+//
+// Versions lists the versions publishing the route, oldest first. The path never carries one,
+// since a rule cannot either.
 type Route struct {
 	Path       string      `json:"path"`
+	Versions   []string    `json:"versions"`
 	Operations []Operation `json:"operations"`
 }
 
@@ -37,8 +50,8 @@ type Route struct {
 type Snapshot struct {
 	Routes []Route `json:"routes"`
 
-	// Branches are the top-level entries of the API index, in the order the API lists
-	// them. They are carried rather than derived from the routes, because the split
+	// Branches are the top-level entries of the API indexes, sorted, an entry both versions
+	// list appearing once. They are carried rather than derived from the routes, because the split
 	// between one branch and the next is not visible in a path: "/dedicated/server" and
 	// "/dedicated/cluster" are two branches while "/me/api" is part of one.
 	Branches []string `json:"branches"`

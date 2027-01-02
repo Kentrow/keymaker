@@ -27,6 +27,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	sdk "github.com/ovh/go-ovh/ovh"
@@ -86,12 +87,15 @@ func capture(endpoint, output string) {
 // source fetches the catalogue documents, which are unauthenticated. Signing is not
 // reimplemented here: these two routes need none, which is why the generator runs
 // without a credential at all.
+//
+// base is the address of the first version of the API. The second lives beside it, under its
+// own prefix, which is what the client library also makes of a path starting with /v2/.
 type source struct {
 	base string
 }
 
-func (s *source) Index(ctx context.Context) ([]byte, error) {
-	return s.get(ctx, "/")
+func (s *source) Index(ctx context.Context, root string) ([]byte, error) {
+	return s.get(ctx, root)
 }
 
 func (s *source) Schema(ctx context.Context, path string) ([]byte, error) {
@@ -99,7 +103,11 @@ func (s *source) Schema(ctx context.Context, path string) ([]byte, error) {
 }
 
 func (s *source) get(ctx context.Context, path string) ([]byte, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, s.base+path, nil)
+	base := s.base
+	if strings.HasPrefix(path, "/v2/") {
+		base = strings.TrimSuffix(base, "/1.0")
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, base+path, nil)
 	if err != nil {
 		return nil, err
 	}

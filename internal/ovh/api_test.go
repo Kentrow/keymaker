@@ -447,6 +447,28 @@ func TestEveryManagementRuleCoversACallAndEveryCallIsCovered(t *testing.T) {
 	}
 }
 
+// The endpoint ends in /1.0, and the second version lives beside it rather than under it.
+func TestTheCatalogueIsReadFromBothVersionsWithoutSigning(t *testing.T) {
+	client, seen := newFakeAPI(t, nil)
+	ctx := context.Background()
+
+	_, _ = client.Index(ctx, "/")
+	_, _ = client.Schema(ctx, "/me.json")
+	_, _ = client.Index(ctx, "/v2/")
+	_, _ = client.Schema(ctx, "/v2/iam.json")
+
+	var paths []string
+	for _, call := range *seen {
+		paths = append(paths, call.path)
+		if call.headers.Get("X-Ovh-Consumer") != "" {
+			t.Errorf("%s was called with the consumer key", call.path)
+		}
+	}
+	if want := []string{"/1.0/", "/1.0/me.json", "/v2/", "/v2/iam.json"}; !slices.Equal(paths, want) {
+		t.Errorf("paths = %v, want %v", paths, want)
+	}
+}
+
 func TestTheManagementRulesMatchWhatTheToolCalls(t *testing.T) {
 	for _, rule := range UsableRules() {
 		switch rule.Method {

@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 )
@@ -14,14 +15,26 @@ import (
 // Source supplies the two documents a catalogue is built from. The API client
 // satisfies it; the snapshot generator implements it over a bare HTTP request, so that
 // producing the embedded copy uses the same parsing as a live refresh.
+//
+// Index takes the root of one version of the API, and the path given to Schema starts with
+// that root: see versions.
 type Source interface {
-	Index(ctx context.Context) ([]byte, error)
+	Index(ctx context.Context, root string) ([]byte, error)
 	Schema(ctx context.Context, path string) ([]byte, error)
 }
 
-// fanOut bounds the number of schema documents in flight. The API publishes seventy
-// branches and roughly ten megabytes of schema; fetching them one after another makes
-// the explorer wait, fetching all seventy at once is a burst nobody asked for.
+// versions are the versions of the API the catalogue covers, each with the root its index and
+// schemas are read from. The first one is where the configured endpoint already points, so its
+// root names no version. The order is the one merge keeps: see there.
+var versions = []struct{ name, root string }{
+	{V1, "/"},
+	{V2, "/v2/"},
+}
+
+// fanOut bounds the number of schema documents in flight. The API publishes some ninety
+// branches over its two versions and more than ten megabytes of schema; fetching them one
+// after another makes the explorer wait, fetching all ninety at once is a burst nobody
+// asked for.
 const fanOut = 8
 
 // firstRefreshWait bounds how long a request waits for the startup refresh. The fetch can
@@ -29,7 +42,7 @@ const fanOut = 8
 // a dated catalogue on screen is better than a request that times out with nothing.
 const firstRefreshWait = 15 * time.Second
 
-// attemptTimeout bounds one refresh. The whole catalogue is close to ten megabytes, and
+// attemptTimeout bounds one refresh. The whole catalogue is more than ten megabytes, and
 // giving up only costs the freshness of a fallback that is already on board.
 const attemptTimeout = 2 * time.Minute
 
@@ -115,37 +128,56 @@ func (r *Remote) Refresh(ctx context.Context) error {
 // snapshot is produced by the same code that refreshes it at runtime, rather than by a
 // generator whose parsing could drift from the parsing the application uses.
 func Fetch(ctx context.Context, source Source) (Snapshot, error) {
-	raw, err := source.Index(ctx)
-	if err != nil {
-		return Snapshot{}, fmt.Errorf("read the API index: %w", err)
+	// One document per branch and version: a branch both versions list has two, and its
+	// routes are brought together at the end.
+	type document struct{ version, path string }
+	var documents []document
+	var branches []string
+	for _, version := range versions {
+		raw, err := source.Index(ctx, version.root)
+		if err != nil {
+			return Snapshot{}, fmt.Errorf("read the %s API index: %w", version.name, err)
+		}
+		listed, err := parseIndex(raw)
+		if err != nil {
+			return Snapshot{}, fmt.Errorf("%s: %w", version.name, err)
+		}
+		for _, branch := range listed {
+			documents = append(documents, document{version.name, schemaPath(version.root, branch)})
+		}
+		branches = append(branches, listed...)
 	}
-	branches, err := parseIndex(raw)
-	if err != nil {
-		return Snapshot{}, err
-	}
+	slices.Sort(branches)
+	branches = slices.Compact(branches)
 
-	batches := make([][]Route, len(branches))
-	failures := make([]error, len(branches))
+	batches := make([][]Route, len(documents))
+	failures := make([]error, len(documents))
 
 	work := make(chan int)
 	var workers sync.WaitGroup
-	for range min(fanOut, len(branches)) {
+	for range min(fanOut, len(documents)) {
 		workers.Add(1)
 		go func() {
 			defer workers.Done()
 			for i := range work {
-				document, err := source.Schema(ctx, schemaPath(branches[i]))
+				raw, err := source.Schema(ctx, documents[i].path)
 				if err != nil {
-					failures[i] = fmt.Errorf("schema of %s: %w", branches[i], err)
+					failures[i] = fmt.Errorf("schema %s: %w", documents[i].path, err)
 					continue
 				}
-				if batches[i], failures[i] = parseSchema(document); failures[i] != nil {
-					failures[i] = fmt.Errorf("schema of %s: %w", branches[i], failures[i])
+				routes, err := parseSchema(raw)
+				if err != nil {
+					failures[i] = fmt.Errorf("schema %s: %w", documents[i].path, err)
+					continue
 				}
+				for r := range routes {
+					routes[r].Versions = []string{documents[i].version}
+				}
+				batches[i] = routes
 			}
 		}()
 	}
-	for i := range branches {
+	for i := range documents {
 		work <- i
 	}
 	close(work)

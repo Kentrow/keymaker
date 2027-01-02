@@ -1374,6 +1374,15 @@ html:has(.dialog[open]) { overflow: hidden; }
    risk, which is what a key holding it becomes. */
 .tag.risk { color: var(--risk); background: var(--risk-soft); }
 
+/* The version of the API a route belongs to is a fact and not a warning, so it stays out of
+   the colours of both, and is written as the API writes it. */
+.tag.version {
+  font-size: 0.7rem;
+  text-transform: none;
+  color: var(--text-soft);
+  background: var(--surface-sunken);
+}
+
 /* One component for every HTTP method on the page: the rules of a key, the operations in
    the explorer, the rules being assembled. The hues are SwaggerUI's, which is the reference
    anyone reading an API already has in their eye - blue reads, green creates, orange

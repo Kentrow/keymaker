@@ -172,7 +172,7 @@ func (f *fakeClient) DeleteApplication(_ context.Context, id int64) error {
 	return nil
 }
 
-func (f *fakeClient) Index(context.Context) ([]byte, error) {
+func (f *fakeClient) Index(context.Context, string) ([]byte, error) {
 	return nil, errors.New("not exercised")
 }
 

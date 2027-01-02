@@ -6,8 +6,12 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/kentrow/keymaker/internal/catalog"
 )
 
 func fetchCatalogue(t *testing.T, handler http.Handler) catalogueResponse {
@@ -58,6 +62,26 @@ func TestTheCatalogueCarriesTheRuleFormOfEachRoute(t *testing.T) {
 	}
 	if fixed.Rule != "/me" || fixed.Wildcard {
 		t.Errorf("route = %+v, want a rule identical to the path and no widening", fixed)
+	}
+}
+
+// An access rule names no version of the API, so the interface can only say which ones a route
+// belongs to if it is told. A route without any still gets a list, which the page reads.
+func TestTheCatalogueNamesTheVersionsOfEachRoute(t *testing.T) {
+	payload := fetchCatalogue(t, newTestServerWithCatalog(t, fixedCatalog{Routes: []catalog.Route{
+		{Path: "/dedicated/server", Versions: []string{catalog.V1, catalog.V2}},
+		{Path: "/iam/policy", Versions: []string{catalog.V2}},
+		{Path: "/unversioned"},
+	}}))
+
+	want := [][]string{{"v1", "v2"}, {"v2"}, {}}
+	for i, route := range payload.Routes {
+		if route.Versions == nil || !slices.Equal(route.Versions, want[i]) {
+			t.Errorf("versions of %s = %#v, want %v", route.Path, route.Versions, want[i])
+		}
+		if strings.Contains(route.Rule, "v2") {
+			t.Errorf("rule %q names a version, and such a rule opens nothing", route.Rule)
+		}
 	}
 }
 

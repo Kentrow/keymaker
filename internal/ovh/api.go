@@ -224,9 +224,9 @@ func (c *APIClient) DeleteApplication(ctx context.Context, id int64) error {
 	return paced(func() error { return c.sdk.DeleteWithContext(ctx, ApplicationPath(id), nil) })
 }
 
-func (c *APIClient) Index(ctx context.Context) ([]byte, error) {
+func (c *APIClient) Index(ctx context.Context, root string) ([]byte, error) {
 	var raw json.RawMessage
-	if err := c.sdk.GetUnAuthWithContext(ctx, "/", &raw); err != nil {
+	if err := c.sdk.GetUnAuthWithContext(ctx, root, &raw); err != nil {
 		return nil, err
 	}
 	return raw, nil

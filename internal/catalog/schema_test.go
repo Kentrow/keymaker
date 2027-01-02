@@ -152,6 +152,43 @@ func TestMergeOrdersRoutesAndKeepsOneEntryPerMethod(t *testing.T) {
 	}
 }
 
+// Two versions of the API publish a few of the same routes, and one access rule opens both.
+// The older description stands, since it is the one the API console has always shown.
+func TestMergeGathersTheVersionsOfARoute(t *testing.T) {
+	first := []Route{{Path: "/a", Versions: []string{V1}, Operations: []Operation{{Method: "GET", Description: "old"}}}}
+	second := []Route{{Path: "/a", Versions: []string{V2}, Operations: []Operation{{Method: "GET", Description: "new"}, {Method: "PATCH"}}}}
+
+	routes := merge(first, second)
+	if len(routes) != 1 {
+		t.Fatalf("routes = %+v, want one", routes)
+	}
+	if want := []string{V1, V2}; !slices.Equal(routes[0].Versions, want) {
+		t.Errorf("versions = %v, want %v", routes[0].Versions, want)
+	}
+	if len(routes[0].Operations) != 2 || routes[0].Operations[0].Description != "old" {
+		t.Errorf("operations = %+v, want GET as first described, then PATCH", routes[0].Operations)
+	}
+}
+
+// The explorer hides deprecated operations. One that only the older version deprecates is
+// still a current way to use the rule, so it stays in sight.
+func TestAnOperationIsDeprecatedOnlyWhenEveryVersionSaysSo(t *testing.T) {
+	route := func(version string, deprecated bool) []Route {
+		return []Route{{Path: "/a", Versions: []string{version}, Operations: []Operation{{Method: "GET", Deprecated: deprecated}}}}
+	}
+
+	for _, c := range []struct{ v1, v2, want bool }{
+		{true, false, false},
+		{false, true, false},
+		{true, true, true},
+	} {
+		routes := merge(route(V1, c.v1), route(V2, c.v2))
+		if got := routes[0].Operations[0].Deprecated; got != c.want {
+			t.Errorf("deprecated in v1 %v, in v2 %v: merged %v, want %v", c.v1, c.v2, got, c.want)
+		}
+	}
+}
+
 func TestARuleCarriesAWildcardWhereTheRouteNamesAParameter(t *testing.T) {
 	cases := []struct {
 		documented string
@@ -191,7 +228,10 @@ func TestEveryPublishedRouteSurvivesTheConversionToARule(t *testing.T) {
 }
 
 func TestTheSchemaOfABranchIsItsJSONDocument(t *testing.T) {
-	if got := schemaPath("/dedicated/cluster"); got != "/dedicated/cluster.json" {
+	if got := schemaPath("/", "/dedicated/cluster"); got != "/dedicated/cluster.json" {
+		t.Errorf("schemaPath = %q", got)
+	}
+	if got := schemaPath("/v2/", "/iam"); got != "/v2/iam.json" {
 		t.Errorf("schemaPath = %q", got)
 	}
 }

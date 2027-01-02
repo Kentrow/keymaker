@@ -144,7 +144,7 @@ in all. Writes are sent again too, since a call refused for its rate did nothing
 | `DELETE` | `/me/api/credential/{id}` | Revoking a credential |
 | `PUT` | `/me/api/credential/{id}` | Changing the addresses a credential accepts, with a body holding `allowedIPs` alone |
 | `DELETE` | `/me/api/application/{id}` | Deleting an application that holds no credential |
-| `GET` | `/1.0/` and the `*.json` schemas it lists | Building the route catalogue, without authentication |
+| `GET` | `/1.0/`, `/v2/` and the `*.json` schemas they list | Building the route catalogue, without authentication |
 
 Accepted endpoints are `ovh-eu`, `ovh-ca` and `ovh-us`. The Kimsufi and SoYouStart entries of
 the `go-ovh` table resolve to hosts on their own domains, `kimsufi.com` and `soyoustart.com`, and
@@ -282,12 +282,21 @@ read it writes nothing.
 
 ### Route catalogue
 
-At startup, the index and every schema it lists are fetched with at most eight calls in flight.
-A refresh is all or nothing: a branch that fails to load discards the whole attempt, because a
+At startup, the index of each version of the API, `/1.0/` and `/v2/`, and every schema they
+list are fetched with at most eight schemas in flight. A refresh is all or nothing: a document
+that fails to load, whichever version it belongs to, discards the whole attempt, because a
 missing route would read as a route the API does not offer. A failed refresh is retried after
 10 seconds, 30 seconds, 1 minute, then every 5 minutes. Until one succeeds, the snapshot of
 the configured region embedded in the binary is served, and the interface shows its date. A
 request that arrives before the first refresh finishes waits for it at most 15 seconds.
+
+The two versions make a single catalogue, because an access rule names no version. Tried on a
+real account on 2027-01-02, `GET /iam/policy` opened `/v2/iam/policy`, `GET /dedicated/server`
+opened the route of both versions, and rules written with `/v2`, `/v1` or `/1.0` in front were
+recorded and opened nothing. A route therefore carries the versions that publish it, which the
+explorer shows as a tag, and the rule it offers never does. A route both versions publish is one
+entry: it keeps the description of the first version, and an operation is deprecated only when
+both say so.
 
 ### Audit
 

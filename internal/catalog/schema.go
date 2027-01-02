@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -40,7 +41,7 @@ type schemaDocument struct {
 	} `json:"apis"`
 }
 
-// parseIndex reads GET /1.0/ and returns the branches whose schema is worth fetching.
+// parseIndex reads the index of one version of the API and returns the branches whose schema is worth fetching.
 func parseIndex(raw []byte) ([]string, error) {
 	var doc indexDocument
 	if err := json.Unmarshal(raw, &doc); err != nil {
@@ -59,11 +60,11 @@ func parseIndex(raw []byte) ([]string, error) {
 	return branches, nil
 }
 
-// schemaPath is the document describing one branch. The index advertises it as the
+// schemaPath is the document describing one branch, under the root of its version. The index advertises it as the
 // template "{path}.{format}", which is expanded here rather than carried around: the
 // only format this code reads is JSON.
-func schemaPath(branch string) string {
-	return branch + ".json"
+func schemaPath(root, branch string) string {
+	return strings.TrimSuffix(root, "/") + branch + ".json"
 }
 
 // parseSchema reads one branch schema into routes.
@@ -97,39 +98,46 @@ func parseSchema(raw []byte) ([]Route, error) {
 	return routes, nil
 }
 
-// merge collects the routes of several branches into one ordered catalogue. A path is
-// expected to be described by a single branch, but the schemas overlap here and there,
-// and a route silently listed twice would be shown twice.
+// merge collects the routes of several branches into one ordered catalogue. Within one version
+// a path is expected to be described by a single branch, but the schemas overlap here and
+// there, and across versions a few paths are published twice. A route listed twice would be
+// shown twice, for what is a single access rule.
+//
+// The first description of an operation stands, and the batches arrive oldest version first.
+// An operation is deprecated only when everything describing it says so: the rule that reaches
+// it is current for as long as one version is.
 func merge(batches ...[]Route) []Route {
-	byPath := make(map[string][]Operation)
+	byPath := make(map[string]*Route)
 	for _, batch := range batches {
 		for _, route := range batch {
+			merged, seen := byPath[route.Path]
+			if !seen {
+				merged = &Route{Path: route.Path}
+				byPath[route.Path] = merged
+			}
+			for _, version := range route.Versions {
+				if !slices.Contains(merged.Versions, version) {
+					merged.Versions = append(merged.Versions, version)
+				}
+			}
 			for _, op := range route.Operations {
-				existing := byPath[route.Path]
-				if slicesContainsMethod(existing, op.Method) {
+				at := slices.IndexFunc(merged.Operations, func(known Operation) bool { return known.Method == op.Method })
+				if at < 0 {
+					merged.Operations = append(merged.Operations, op)
 					continue
 				}
-				byPath[route.Path] = append(existing, op)
+				merged.Operations[at].Deprecated = merged.Operations[at].Deprecated && op.Deprecated
 			}
 		}
 	}
 
 	routes := make([]Route, 0, len(byPath))
-	for path, operations := range byPath {
-		sort.Slice(operations, func(i, j int) bool { return operations[i].Method < operations[j].Method })
-		routes = append(routes, Route{Path: path, Operations: operations})
+	for _, route := range byPath {
+		sort.Slice(route.Operations, func(i, j int) bool { return route.Operations[i].Method < route.Operations[j].Method })
+		routes = append(routes, *route)
 	}
 	sort.Slice(routes, func(i, j int) bool { return routes[i].Path < routes[j].Path })
 	return routes
-}
-
-func slicesContainsMethod(operations []Operation, method string) bool {
-	for _, op := range operations {
-		if op.Method == method {
-			return true
-		}
-	}
-	return false
 }
 
 // RulePath turns a documented route into the path an access rule can carry.

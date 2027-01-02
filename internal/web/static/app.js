@@ -76,6 +76,13 @@ const countBranches = (branches, routes, kept) => {
   return counts
 }
 
+// The branches the first version of the API does not have. Read over the whole catalogue: a
+// filter that hides the older routes of a branch does not make the branch a new one.
+const branchesOnlyInV2 = (branches, routes) => {
+  const older = countBranches(branches, routes, route => route.versions.includes('v1'))
+  return branches.filter(branch => !older[branch])
+}
+
 // The counts of the branch grid, kept for one combination of catalogue and filters: the grid
 // reads them on every redraw, and they only change when one of those does.
 let branchTallies = { key: '', counts: {} }
@@ -332,7 +339,7 @@ const dictionaries = {
     guideKeyBody: 'A key, the consumer key, is an account holder saying yes to one application: for these rules, from these addresses, until this date. It proves nothing by itself, since the application key, the application secret and the consumer key sign every call together. Revoking it withdraws that yes and leaves the application where it was.',
     guideKeyNote: 'A key is pending validation until the account holder validates it on the OVHcloud page. Until then it opens nothing either.',
     guideRulesTitle: 'The rules are settled when the key is issued',
-    guideRulesBody: 'A rule is a method and a path, such as GET /domain/zone/*, where * stands for any identifier. A key carries the rules chosen at its creation, and the API has no endpoint to change them afterwards. A key that needs other rules is another key, which is what Replace prepares: the old rules as a starting point, a new key, and the old one revoked last.',
+    guideRulesBody: 'A rule is a method and a path, such as GET /domain/zone/*, where * stands for any identifier. It names no version of the API: the same rule covers a route under /1.0 and under /v2. A key carries the rules chosen at its creation, and the API has no endpoint to change them afterwards. A key that needs other rules is another key, which is what Replace prepares: the old rules as a starting point, a new key, and the old one revoked last.',
     guideRulesNote: 'A rule such as GET /* reaches the whole account. That is what this audit calls a key at risk.',
     guideExternalTitle: 'Applications the account does not own',
     guideExternalBody: 'Some keys were issued under an application belonging to someone else, the OVHcloud API console and its mobile application among them. The account holder validated those keys like any other and can revoke them from here, but the application behind them cannot be read or deleted from this account. The inventory marks them as external.',
@@ -663,7 +670,7 @@ const dictionaries = {
     guideKeyBody: 'Une clé, la consumer key, c’est le titulaire du compte qui dit oui à une application : pour ces droits, depuis ces adresses, jusqu’à cette date. Elle ne prouve rien seule, puisque la clé d’application, le secret d’application et la consumer key signent ensemble chaque appel. La révoquer retire ce oui et laisse l’application où elle était.',
     guideKeyNote: 'Une clé reste en attente de validation tant que le titulaire du compte ne l’a pas validée sur la page OVHcloud. D’ici là, elle n’ouvre rien non plus.',
     guideRulesTitle: 'Les droits sont figés au moment où la clé est émise',
-    guideRulesBody: 'Un droit d’accès, c’est une méthode et un chemin, par exemple GET /domain/zone/*, où * tient lieu de n’importe quel identifiant. Une clé porte les droits choisis à sa création, et l’API n’a aucune route pour les modifier ensuite. Une clé qui a besoin d’autres droits est une autre clé : c’est ce que prépare Remplacer, les anciens droits comme point de départ, une nouvelle clé, et l’ancienne révoquée en dernier.',
+    guideRulesBody: 'Un droit d’accès, c’est une méthode et un chemin, par exemple GET /domain/zone/*, où * tient lieu de n’importe quel identifiant. Il ne nomme aucune version de l’API : le même droit couvre une route sous /1.0 et sous /v2. Une clé porte les droits choisis à sa création, et l’API n’a aucune route pour les modifier ensuite. Une clé qui a besoin d’autres droits est une autre clé : c’est ce que prépare Remplacer, les anciens droits comme point de départ, une nouvelle clé, et l’ancienne révoquée en dernier.',
     guideRulesNote: 'Un droit comme GET /* atteint l’ensemble du compte. C’est ce que cet audit appelle une clé à risque.',
     guideExternalTitle: 'Les applications que le compte ne possède pas',
     guideExternalBody: 'Certaines clés ont été émises sous une application appartenant à quelqu’un d’autre, dont la console API d’OVHcloud et son application mobile. Le titulaire du compte les a validées comme les autres et peut les révoquer d’ici, mais l’application derrière elles ne peut être ni lue ni supprimée depuis ce compte. L’inventaire les signale comme externes.',
@@ -822,7 +829,7 @@ document.addEventListener('alpine:init', () => {
     reasons: {},
     explained: {},
     screen: 'inventory',
-    catalogue: { live: false, taken: '', branches: [], routes: [] },
+    catalogue: { live: false, taken: '', branches: [], onlyInV2: [], routes: [] },
     catalogueLoading: false,
     catalogueError: '',
     routeSearch: '',
@@ -1945,7 +1952,7 @@ document.addEventListener('alpine:init', () => {
     },
 
     // The catalogue is fetched the first time the explorer is opened rather than with the
-    // inventory: it is close to a megabyte and the first screen has no use for it.
+    // inventory: it is over a megabyte and the first screen has no use for it.
     showExplorer () {
       this.switchScreen('explorer')
       if (!this.catalogue.routes.length && !this.catalogueLoading) this.loadCatalogue()
@@ -1967,11 +1974,14 @@ document.addEventListener('alpine:init', () => {
         }
         // Read field by field, like the session: an answer missing one of them must leave
         // the screen empty rather than break every binding that walks it.
+        const branches = payload.branches || []
+        const routes = (payload.routes || []).map(route => ({ ...route, versions: route.versions || [] }))
         this.catalogue = {
           live: Boolean(payload.live),
           taken: payload.taken || '',
-          branches: payload.branches || [],
-          routes: payload.routes || []
+          branches,
+          onlyInV2: branchesOnlyInV2(branches, routes),
+          routes
         }
       } catch (failure) {
         this.catalogueError = this.labels.unreachable
@@ -2067,7 +2077,7 @@ document.addEventListener('alpine:init', () => {
       return this.catalogue.branches
     },
 
-    // The explorer opens on the branches rather than on four thousand routes in alphabetical
+    // The explorer opens on the branches rather than on five thousand routes in alphabetical
     // order, which begin with /allDom: people think of their account as /me, /domain or
     // /cloud. A search reaches every branch at once, so typing skips this step.
     get branchLanding () {
@@ -2104,6 +2114,7 @@ document.addEventListener('alpine:init', () => {
       const counts = this.branchCounts
       return this.catalogue.branches.filter(branch => counts[branch]).map(branch => ({
         branch,
+        version: this.catalogue.onlyInV2.includes(branch) ? 'v2' : '',
         count: this.labels.branchRoutes(counts[branch])
       }))
     },
@@ -2229,6 +2240,8 @@ document.addEventListener('alpine:init', () => {
       return {
         key: route.path,
         rule: route.rule,
+        // Most routes are in the first version alone, and go without a tag.
+        version: route.versions.includes('v2') ? route.versions.join(' + ') : '',
         wildcard: route.wildcard,
         broad,
         className: broad ? 'route broad' : 'route',
