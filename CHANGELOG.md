@@ -8,6 +8,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.2.0] - 2027-01-02
+
 ### Added
 
 - Offer the routes of the API v2 in the explorer, tagged as such, `/iam`, `/okms` and `/publicCloud` among them. An access rule names no version, so a route both versions publish is listed once.
@@ -258,7 +260,8 @@ First public release.
 - Harden response headers.
 - Redact the application secret and the consumer key from every log record.
 
-[Unreleased]: https://github.com/kentrow/keymaker/compare/v1.1.2...HEAD
+[Unreleased]: https://github.com/kentrow/keymaker/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/kentrow/keymaker/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/kentrow/keymaker/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/kentrow/keymaker/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/kentrow/keymaker/compare/v1.0.3...v1.1.0
