@@ -335,14 +335,14 @@ remedy is the same, a key issued with the needed rules and nothing else, and the
 names each surplus rule so the reader knows what to leave out.
 
 `audit.SensitiveBranches` lists the parts of the account a narrow rule can still reach at a
-cost, each with the methods that make it so. The first group manages access to the account:
-IAM users and tokens, OAuth2 clients, sub-account consumer keys, the addresses other keys
-accept, two-factor authentication and login restrictions, password and email changes, SSH
-keys. Every write counts there, since a method cannot tell granting from removing, with one
-exception: revoking API credentials is left out on purpose, because that is what the
-management key itself does. The second group is billing, orders and payment means, where
-reading already counts. A test holds every entry against the embedded route
-catalogue, so that a misspelt path cannot silently protect nothing.
+cost, each with the methods that make it so. The first group manages access to the account: IAM
+users and tokens, IAM policies with the groups and resources they name, OAuth2 clients,
+sub-account consumer keys, the addresses other keys accept, two-factor authentication and login
+restrictions, password and email changes, SSH keys. Every write counts there, since a method
+cannot tell granting from removing, with one exception: revoking API credentials is left out on
+purpose, because that is what the management key itself does. The second group is billing,
+costs, orders and payment means, where reading already counts. A test holds every entry against
+the embedded route catalogue, so that a misspelt path cannot silently protect nothing.
 
 The explorer marks the same operations and warns about the same selection, from the list the
 session serves rather than from a copy in the interface.

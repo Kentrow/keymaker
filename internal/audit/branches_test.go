@@ -112,6 +112,46 @@ func TestEditingTheAddressesOfKeysIsAccountControl(t *testing.T) {
 	}
 }
 
+// Who may do what on an account with IAM users is written in policies, and in the groups of
+// permissions and resources they name. Those routes are published under /v2, which a rule never
+// says: see the catalogue package.
+func TestWritingIAMPoliciesIsAccountControl(t *testing.T) {
+	for _, c := range []struct {
+		rule credential.AccessRule
+		want bool
+	}{
+		{credential.AccessRule{Method: "POST", Path: "/iam/policy"}, true},
+		{credential.AccessRule{Method: "PUT", Path: "/iam/policy/*"}, true},
+		{credential.AccessRule{Method: "PUT", Path: "/iam/permissionsGroup/*"}, true},
+		{credential.AccessRule{Method: "DELETE", Path: "/iam/resourceGroup/*"}, true},
+		{credential.AccessRule{Method: "POST", Path: "/iam/resource/*/tag"}, true},
+		{credential.AccessRule{Method: "POST", Path: "/iam/*"}, true},
+
+		{credential.AccessRule{Method: "GET", Path: "/iam/*"}, false},
+		{credential.AccessRule{Method: "POST", Path: "/iam/authorization/check"}, false},
+		{credential.AccessRule{Method: "POST", Path: "/iam/log/url"}, false},
+
+		// The API records a rule naming a version, and it opens nothing.
+		{credential.AccessRule{Method: "POST", Path: "/v2/iam/policy"}, false},
+	} {
+		key := wellKept()
+		key.Rules = []credential.AccessRule{c.rule}
+		if got := slices.Contains(codes(Inspect(key, now)), AccountControl); got != c.want {
+			t.Errorf("%s %s raises %s = %v, want %v", c.rule.Method, c.rule.Path, AccountControl, got, c.want)
+		}
+	}
+}
+
+func TestReadingInvoicesAndCostsOfTheSecondVersionIsBillingAccess(t *testing.T) {
+	for _, path := range []string{"/financialDocument/document", "/financialDocument/*", "/finops/*"} {
+		key := wellKept()
+		key.Rules = []credential.AccessRule{{Method: "GET", Path: path}}
+		if got := codes(Inspect(key, now)); !slices.Contains(got, BillingAccess) {
+			t.Errorf("GET %s: findings = %v, want %s", path, got, BillingAccess)
+		}
+	}
+}
+
 // A broad rule reaches every sensitive branch and already says so, at the highest
 // severity. Repeating it twice more on the same card adds nothing.
 func TestABroadRuleIsNotAlsoReportedBranchByBranch(t *testing.T) {

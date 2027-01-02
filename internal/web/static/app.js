@@ -271,7 +271,7 @@ const dictionaries = {
       },
       'account-control': {
         label: 'changes account access',
-        explanation: 'A rule of this key can create, change or remove what gives access to the account: users, tokens, OAuth2 clients, the addresses other keys accept, two-factor authentication. Leaked, it can let someone in or lock you out, beyond its own rules.',
+        explanation: 'A rule of this key can create, change or remove what gives access to the account: users, tokens, IAM policies, OAuth2 clients, the addresses other keys accept, two-factor authentication. Leaked, it can let someone in or lock you out, beyond its own rules.',
         clause: n => n === 1 ? 'One key can change access to the account.' : `${n} keys can change access to the account.`
       },
       'billing-access': {
@@ -384,7 +384,7 @@ const dictionaries = {
     broadRule: 'reaches the whole account',
     unneededTitle: 'Rules this tool never uses',
     unneededRenew: 'Issue a key with only the rules this tool needs',
-    controlWarning: 'One of these rules can change access to the account: users, tokens, OAuth2 clients, the addresses other keys accept, or two-factor authentication. Leaked, a key holding it can let someone in or lock you out.',
+    controlWarning: 'One of these rules can change access to the account: users, tokens, IAM policies, OAuth2 clients, the addresses other keys accept, or two-factor authentication. Leaked, a key holding it can let someone in or lock you out.',
     billingWarning: 'One of these rules reaches billing or payments. Read, that is financial data; written, it can pay an order with a registered payment mean.',
     broadWarning: 'A rule that reaches the whole account gives the key everything you can do. Narrow it unless that is the intent.',
     unauthorized: 'Session not recognised. Reopen the address the process printed at startup.',
@@ -602,7 +602,7 @@ const dictionaries = {
       },
       'account-control': {
         label: 'touche aux accès du compte',
-        explanation: 'Un droit de cette clé permet de créer, modifier ou supprimer ce qui donne accès au compte : utilisateurs, jetons, clients OAuth2, adresses acceptées par d’autres clés, double authentification. Si elle fuit, elle peut faire entrer quelqu’un ou vous mettre dehors, au-delà de ses propres droits.',
+        explanation: 'Un droit de cette clé permet de créer, modifier ou supprimer ce qui donne accès au compte : utilisateurs, jetons, politiques IAM, clients OAuth2, adresses acceptées par d’autres clés, double authentification. Si elle fuit, elle peut faire entrer quelqu’un ou vous mettre dehors, au-delà de ses propres droits.',
         clause: n => n === 1 ? 'Une clé peut modifier les accès au compte.' : `${n} clés peuvent modifier les accès au compte.`
       },
       'billing-access': {
@@ -715,7 +715,7 @@ const dictionaries = {
     broadRule: 'porte sur tout le compte',
     unneededTitle: 'Droits dont cet outil ne se sert jamais',
     unneededRenew: 'Émettre une clé avec uniquement les droits dont cet outil a besoin',
-    controlWarning: 'L’un de ces droits peut modifier les accès au compte : utilisateurs, jetons, clients OAuth2, adresses acceptées par d’autres clés, ou double authentification. Si elle fuit, une clé qui le porte peut faire entrer quelqu’un ou vous mettre dehors.',
+    controlWarning: 'L’un de ces droits peut modifier les accès au compte : utilisateurs, jetons, politiques IAM, clients OAuth2, adresses acceptées par d’autres clés, ou double authentification. Si elle fuit, une clé qui le porte peut faire entrer quelqu’un ou vous mettre dehors.',
     billingWarning: 'L’un de ces droits atteint la facturation ou les paiements. En lecture, ce sont des données financières ; en écriture, il permet de régler une commande avec un moyen de paiement enregistré.',
     broadWarning: 'Un droit qui porte sur tout le compte donne à la clé tout ce que vous pouvez faire. Restreignez-le, sauf si c’est l’intention.',
     unauthorized: 'Session non reconnue. Rouvrez l’adresse affichée au démarrage du processus.',

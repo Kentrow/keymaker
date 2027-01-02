@@ -12,6 +12,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Offer the routes of the API v2 in the explorer, tagged as such, `/iam`, `/okms` and `/publicCloud` among them. An access rule names no version, so a route both versions publish is listed once.
 
+### Fixed
+
+- Flag the keys that can write IAM policies, permission groups, resource groups or resource tags as able to change access to the account, and those that read `/financialDocument` or `/finops` as reaching billing. Both went unnoticed, and the explorer now warns about the same rules.
+
 ## [1.1.2] - 2026-12-27
 
 ### Changed
