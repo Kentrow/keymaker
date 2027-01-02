@@ -80,6 +80,34 @@ func knowsTheRoutesThisProjectUses(t *testing.T, region string) {
 	}
 }
 
+func TestTheEmbeddedCatalogueCoversBothVersionsOfTheAPI(t *testing.T) {
+	for _, region := range regions {
+		t.Run(region, func(t *testing.T) {
+			snapshot, err := Embedded(region)
+			if err != nil {
+				t.Fatalf("Embedded: %v", err)
+			}
+
+			versions := make(map[string][]string, len(snapshot.Routes))
+			for _, route := range snapshot.Routes {
+				if len(route.Versions) == 0 {
+					t.Fatalf("%s names no version", route.Path)
+				}
+				versions[route.Path] = route.Versions
+			}
+			for path, want := range map[string][]string{
+				"/me":               {V1},
+				"/dedicated/server": {V1, V2},
+				"/iam/policy":       {V2},
+			} {
+				if !slices.Equal(versions[path], want) {
+					t.Errorf("versions of %s = %v, want %v", path, versions[path], want)
+				}
+			}
+		})
+	}
+}
+
 func TestTheEmbeddedCatalogueIsRecentEnoughToBeWorthShipping(t *testing.T) {
 	snapshot, err := Embedded("ovh-eu")
 	if err != nil {

@@ -8,6 +8,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Offer the routes of the API v2 in the explorer, tagged as such, `/iam`, `/okms` and `/publicCloud` among them. An access rule names no version, so a route both versions publish is listed once.
+
 ## [1.1.2] - 2026-12-27
 
 ### Changed

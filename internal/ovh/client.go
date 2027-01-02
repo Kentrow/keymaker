@@ -67,11 +67,12 @@ type Client interface {
 	// none before asking.
 	DeleteApplication(ctx context.Context, id int64) error
 
-	// Index issues GET /1.0/ and returns the response unparsed. The catalogue package
-	// owns its interpretation.
-	Index(ctx context.Context) ([]byte, error)
+	// Index issues GET /1.0/ for the root "/" and GET /v2/ for the root "/v2/", and returns
+	// the response unparsed. The catalogue package owns its interpretation.
+	Index(ctx context.Context, root string) ([]byte, error)
 
-	// Schema fetches one of the *.json schemas advertised by the index, unparsed.
-	// The path comes from the index response, never from a client request.
+	// Schema fetches one of the *.json schemas advertised by an index, unparsed. The path
+	// comes from the index response, never from a client request, and starts with the root
+	// that index was read from.
 	Schema(ctx context.Context, path string) ([]byte, error)
 }

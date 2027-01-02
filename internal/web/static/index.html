@@ -425,7 +425,10 @@
                 <li>
                   <button type="button" class="branch-entry" x-on:click="pickBranch">
                     <code x-text="entry.branch"></code>
-                    <span x-text="entry.count"></span>
+                    <span>
+                      <span x-text="entry.count"></span>
+                      <span class="tag version" x-show="entry.version" x-text="entry.version"></span>
+                    </span>
                   </button>
                 </li>
               </template>
@@ -441,6 +444,7 @@
               <li x-bind:class="route.className">
                 <div class="route-path">
                   <code x-text="route.rule"></code>
+                  <span class="tag version" x-show="route.version" x-text="route.version"></span>
                   <span class="hint" x-show="route.wildcard" x-text="labels.wildcardHint"></span>
                   <span class="hint warn" x-show="route.broad" x-text="labels.broadRule"></span>
                 </div>

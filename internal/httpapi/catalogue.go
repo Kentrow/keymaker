@@ -17,7 +17,7 @@ type catalogueResponse struct {
 	Live  bool      `json:"live"`
 	Taken time.Time `json:"taken"`
 
-	// Branches are the top-level entries of the API, which the explorer offers as a way
+	// Branches are the top-level entries of the API, both versions together, which the explorer offers as a way
 	// to narrow the list without typing.
 	Branches []string `json:"branches"`
 
@@ -27,6 +27,10 @@ type catalogueResponse struct {
 type catalogueRoute struct {
 	// Path is the route as the API documents it, parameters named.
 	Path string `json:"path"`
+
+	// Versions are the versions of the API publishing the route, which the interface shows
+	// and Rule leaves out: a rule covers the route in every version, and cannot name one.
+	Versions []string `json:"versions"`
 
 	// Rule is the same route as an access rule can carry it, every parameter replaced by
 	// a wildcard. The substitution happens here rather than in the browser so that the
@@ -73,6 +77,7 @@ func (s *server) catalogue(w http.ResponseWriter, r *http.Request) {
 
 		response.Routes = append(response.Routes, catalogueRoute{
 			Path:       route.Path,
+			Versions:   append([]string{}, route.Versions...),
 			Rule:       catalog.RulePath(route.Path),
 			Wildcard:   catalog.Parameterised(route.Path),
 			Operations: operations,

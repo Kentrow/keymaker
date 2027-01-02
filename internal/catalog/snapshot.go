@@ -12,10 +12,10 @@ import (
 )
 
 // captured holds one catalogue per region, as it stood when a maintainer last ran the
-// generator. The regions do not publish the same API: on 2026-10-04, ovh-eu listed 4656
-// routes, ovh-ca 3556 and ovh-us 1990, so the fallback of one region is wrong for another.
-// They are stored compressed because each uncompressed document is up to a megabyte, most of
-// it repeated path prefixes (see tools/snapshotgen).
+// generator. The regions do not publish the same API: on 2027-01-02, ovh-eu listed 5497
+// routes, ovh-ca 4240 and ovh-us 2327, so the fallback of one region is wrong for another.
+// They are stored compressed because each uncompressed document is half a megabyte or more,
+// most of it repeated path prefixes (see tools/snapshotgen).
 //
 //go:embed snapshots/*.json.gz
 var captured embed.FS

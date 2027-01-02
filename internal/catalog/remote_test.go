@@ -15,13 +15,13 @@ import (
 )
 
 type fakeClient struct {
-	index   func(ctx context.Context) ([]byte, error)
+	index   func(ctx context.Context, root string) ([]byte, error)
 	schemas map[string][]byte
 	failOn  string
 }
 
-func (f *fakeClient) Index(ctx context.Context) ([]byte, error) {
-	return f.index(ctx)
+func (f *fakeClient) Index(ctx context.Context, root string) ([]byte, error) {
+	return f.index(ctx, root)
 }
 
 func (f *fakeClient) Schema(ctx context.Context, path string) ([]byte, error) {
@@ -39,15 +39,24 @@ func discardLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }
 
-func twoBranchClient(t *testing.T) *fakeClient {
+// twoVersionClient publishes two branches in the first version of the API, and two in the
+// second: one of its own, and one the first version has too.
+func twoVersionClient(t *testing.T) *fakeClient {
 	t.Helper()
 	return &fakeClient{
-		index: func(context.Context) ([]byte, error) {
+		index: func(_ context.Context, root string) ([]byte, error) {
+			if root == "/v2/" {
+				return []byte(`{"apis":[{"path":"/dedicated/cluster"},{"path":"/iam"}]}`), nil
+			}
 			return []byte(`{"apis":[{"path":"/auth"},{"path":"/dedicated/cluster"}]}`), nil
 		},
 		schemas: map[string][]byte{
 			"/auth.json":              fixture(t, "auth.json"),
 			"/dedicated/cluster.json": fixture(t, "dedicated-cluster.json"),
+			"/v2/iam.json":            []byte(`{"apis":[{"path":"/iam/policy","operations":[{"httpMethod":"POST","description":"Create a policy"}]}]}`),
+			"/v2/dedicated/cluster.json": []byte(`{"apis":[{"path":"/dedicated/cluster","operations":[
+				{"httpMethod":"GET","description":"As the second version words it"},
+				{"httpMethod":"PATCH","description":"Only in the second version"}]}]}`),
 		},
 	}
 }
@@ -60,7 +69,7 @@ func staleSnapshot() Snapshot {
 }
 
 func TestARefreshReplacesTheSnapshotWithEveryBranch(t *testing.T) {
-	remote := NewRemote(twoBranchClient(t), staleSnapshot(), discardLogger())
+	remote := NewRemote(twoVersionClient(t), staleSnapshot(), discardLogger())
 
 	if err := remote.Refresh(t.Context()); err != nil {
 		t.Fatalf("Refresh: %v", err)
@@ -70,23 +79,71 @@ func TestARefreshReplacesTheSnapshotWithEveryBranch(t *testing.T) {
 	if !got.Live {
 		t.Error("the catalogue is not reported as live after a successful refresh")
 	}
-	if len(got.Routes) != 14 {
-		t.Fatalf("routes = %d, want 14 across the two branches", len(got.Routes))
+	if len(got.Routes) != 15 {
+		t.Fatalf("routes = %d, want 15 across the three branches", len(got.Routes))
 	}
 	if got.Routes[0].Path != "/auth/credential" {
 		t.Errorf("first route = %q, want the catalogue ordered by path", got.Routes[0].Path)
 	}
-	if want := []string{"/auth", "/dedicated/cluster"}; !slices.Equal(got.Branches, want) {
-		t.Errorf("branches = %v, want %v as the index lists them", got.Branches, want)
+	if want := []string{"/auth", "/dedicated/cluster", "/iam"}; !slices.Equal(got.Branches, want) {
+		t.Errorf("branches = %v, want %v, the shared one listed once", got.Branches, want)
 	}
 	if got.Taken.Before(staleSnapshot().Taken) {
 		t.Error("the refresh kept the date of the snapshot it replaced")
 	}
 }
 
+func TestEachRouteNamesTheVersionsThatPublishIt(t *testing.T) {
+	got, err := Fetch(t.Context(), twoVersionClient(t))
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+
+	versions := map[string][]string{}
+	for _, route := range got.Routes {
+		versions[route.Path] = route.Versions
+	}
+	for path, want := range map[string][]string{
+		"/auth/credential":   {V1},
+		"/dedicated/cluster": {V1, V2},
+		"/iam/policy":        {V2},
+	} {
+		if !slices.Equal(versions[path], want) {
+			t.Errorf("versions of %s = %v, want %v", path, versions[path], want)
+		}
+	}
+}
+
+// The catalogue is the whole API or none of it, whichever version the missing document
+// belongs to.
 func TestABranchThatFailsLeavesTheSnapshotInPlace(t *testing.T) {
-	client := twoBranchClient(t)
-	client.failOn = "/dedicated/cluster.json"
+	for _, document := range []string{"/dedicated/cluster.json", "/v2/iam.json"} {
+		t.Run(document, func(t *testing.T) {
+			client := twoVersionClient(t)
+			client.failOn = document
+			keepsTheSnapshot(t, client)
+		})
+	}
+}
+
+func TestAVersionWhoseIndexFailsLeavesTheSnapshotInPlace(t *testing.T) {
+	for _, failing := range []string{"/", "/v2/"} {
+		t.Run(failing, func(t *testing.T) {
+			client := twoVersionClient(t)
+			working := client.index
+			client.index = func(ctx context.Context, root string) ([]byte, error) {
+				if root == failing {
+					return nil, errors.New("upstream refused")
+				}
+				return working(ctx, root)
+			}
+			keepsTheSnapshot(t, client)
+		})
+	}
+}
+
+func keepsTheSnapshot(t *testing.T, client *fakeClient) {
+	t.Helper()
 	remote := NewRemote(client, staleSnapshot(), discardLogger())
 
 	if err := remote.Refresh(t.Context()); err == nil {
@@ -104,7 +161,7 @@ func TestABranchThatFailsLeavesTheSnapshotInPlace(t *testing.T) {
 
 func TestAnUnreadableIndexLeavesTheSnapshotInPlace(t *testing.T) {
 	remote := NewRemote(&fakeClient{
-		index: func(context.Context) ([]byte, error) { return nil, errors.New("unreachable") },
+		index: func(context.Context, string) ([]byte, error) { return nil, errors.New("unreachable") },
 	}, staleSnapshot(), discardLogger())
 
 	if err := remote.Refresh(t.Context()); err == nil {
@@ -119,7 +176,7 @@ func TestASnapshotIsNeverReportedAsLive(t *testing.T) {
 	stale := staleSnapshot()
 	stale.Live = true
 
-	remote := NewRemote(twoBranchClient(t), stale, discardLogger())
+	remote := NewRemote(twoVersionClient(t), stale, discardLogger())
 	if remote.current.Live {
 		t.Error("a fallback claiming to be live was taken at its word")
 	}
@@ -127,11 +184,11 @@ func TestASnapshotIsNeverReportedAsLive(t *testing.T) {
 
 func TestARequestArrivingBeforeTheFirstRefreshWaitsForIt(t *testing.T) {
 	release := make(chan struct{})
-	client := twoBranchClient(t)
+	client := twoVersionClient(t)
 	held := client.index
-	client.index = func(ctx context.Context) ([]byte, error) {
+	client.index = func(ctx context.Context, root string) ([]byte, error) {
 		<-release
-		return held(ctx)
+		return held(ctx, root)
 	}
 	remote := NewRemote(client, staleSnapshot(), discardLogger())
 
@@ -157,7 +214,7 @@ func TestARequestArrivingBeforeTheFirstRefreshWaitsForIt(t *testing.T) {
 }
 
 func TestARequestIsNotHeldBeyondItsOwnDeadline(t *testing.T) {
-	remote := NewRemote(twoBranchClient(t), staleSnapshot(), discardLogger())
+	remote := NewRemote(twoVersionClient(t), staleSnapshot(), discardLogger())
 
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -173,8 +230,8 @@ func TestARequestIsNotHeldBeyondItsOwnDeadline(t *testing.T) {
 func TestARequestIsNotHeldBeyondTheFirstRefreshWait(t *testing.T) {
 	release := make(chan struct{})
 	defer close(release)
-	client := twoBranchClient(t)
-	client.index = func(context.Context) ([]byte, error) {
+	client := twoVersionClient(t)
+	client.index = func(context.Context, string) ([]byte, error) {
 		<-release
 		return nil, errors.New("released")
 	}
@@ -195,14 +252,14 @@ func TestARequestIsNotHeldBeyondTheFirstRefreshWait(t *testing.T) {
 // A container often starts before its network is usable. A refresh that fails at that
 // moment is tried again, and the live catalogue replaces the snapshot once one succeeds.
 func TestAFailedRefreshIsRetriedUntilOneSucceeds(t *testing.T) {
-	client := twoBranchClient(t)
+	client := twoVersionClient(t)
 	working := client.index
 	var calls atomic.Int32
-	client.index = func(ctx context.Context) ([]byte, error) {
-		if calls.Add(1) < 3 {
+	client.index = func(ctx context.Context, root string) ([]byte, error) {
+		if root == "/" && calls.Add(1) < 3 {
 			return nil, errors.New("network not ready")
 		}
-		return working(ctx)
+		return working(ctx, root)
 	}
 	remote := NewRemote(client, staleSnapshot(), discardLogger())
 	remote.delays = []time.Duration{time.Millisecond}
@@ -223,7 +280,7 @@ func TestAFailedRefreshIsRetriedUntilOneSucceeds(t *testing.T) {
 }
 
 func TestRefreshingWhileTheCatalogueIsReadIsSafe(t *testing.T) {
-	remote := NewRemote(twoBranchClient(t), staleSnapshot(), discardLogger())
+	remote := NewRemote(twoVersionClient(t), staleSnapshot(), discardLogger())
 
 	done := make(chan struct{})
 	go func() {
